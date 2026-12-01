@@ -10,19 +10,19 @@ Write secure code first. Then prove it with external scanners. Your belief that 
 ## The loop
 
 1. **Write** following `references/secure-coding.md` (validate input, parameterize queries, no secrets in code, least privilege).
-2. **Scan** from the project root: `bash <this-skill-dir>/scripts/scan.sh`. Add `--image REF`, `--binary FILE`, or `--url URL --authorized` when those artifacts exist.
-3. **Act on the exit code:**
+2. **Plan** from the project root: `bash <this-skill-dir>/scripts/scan.sh --plan` (add `--image REF`, `--binary FILE`, or `--url URL --authorized` when those artifacts exist). It evaluates the project, lists only the tools it needs with the reason for each, and changes nothing.
+3. **Scan** with the same command minus `--plan`, then **act on the exit code:**
 
 | Exit | Meaning | Do |
 |------|---------|----|
 | 0 | Only info/low remain | Report (below) |
 | 1 | Findings above the gate | Fix each root cause, rescan |
 | 2 | A scanner failed or nothing ran | Read `.security-scan/*.log`, fix the cause, rescan. This is **not** clean |
-| 3 | `MISSING: <tools>` | Ask the user to approve installing the listed tools. After yes: `bash <this-skill-dir>/scripts/install-tool.sh <tools>`, rescan |
+| 3 | `MISSING: <tools>` | Ask the user to approve installing **those tools only**. After yes: `bash <this-skill-dir>/scripts/install-tool.sh <tools>`, rescan |
 
 4. **Report** in this shape: tools and versions run · gate result with counts · every remaining info/low finding · anything not scanned and why.
 
-The gate is fixed: only **info** and **low** may remain. See `references/installing.md` for install policy and `references/tools.md` for the language-to-tool matrix.
+The gate is fixed: only **info** and **low** may remain. See `references/installing.md` (install policy) and `references/tools.md` (tool matrix).
 
 ## Specialised skills
 
@@ -32,7 +32,7 @@ The gate is fixed: only **info** and **low** may remain. See `references/install
 
 - Never raise `--max-severity`, delete reports, or add ignore comments just to get green.
 - A suppression needs: a fix that is truly impossible, a one-line reason in the code next to it, and a mention to the user.
-- Install tools only through `install-tool.sh`, only after the user says yes. Never `curl | sh`.
+- Install tools only through `install-tool.sh`, only after the user says yes, and only the ones the plan lists. Never install the whole toolbox "to be ready". Never `curl | sh`.
 - DAST sends attack traffic: run it only against a target the user confirms they own or may test.
 
 ## Rationalizations

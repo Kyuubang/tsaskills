@@ -3,7 +3,8 @@
 #
 # Usage: scan.sh [--path DIR] [--out DIR] [--max-severity info|low|medium|high|critical]
 #                [--image REF] [--binary FILE] [--url URL --authorized [--active]]
-#                [--skip-code] [--include-unfixed]
+#                [--skip-code] [--include-unfixed] [--plan]
+#   --plan  evaluate the project and print the tools it needs; runs and writes nothing
 #
 # Exit: 0 clean (only info/low left) · 1 findings above the gate
 #       2 a scanner failed or nothing ran · 3 tools missing (ask the user, then install-tool.sh)
@@ -13,7 +14,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # official releases in ~/.local/bin win over dev builds that may sit in ~/go/bin
 export PATH="$HOME/.local/bin:$PATH:$HOME/go/bin"
 
-TARGET=. OUT='' IMAGE='' BINARY='' URL='' ACTIVE=0 AUTH=0 SKIP_CODE=0 UNFIXED="--ignore-unfixed" MAX=low
+TARGET=. OUT='' IMAGE='' BINARY='' URL='' ACTIVE=0 AUTH=0 SKIP_CODE=0 PLAN=0 UNFIXED="--ignore-unfixed" MAX=low
 usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
 while [ $# -gt 0 ]; do
   case $1 in
@@ -27,6 +28,7 @@ while [ $# -gt 0 ]; do
     --active) ACTIVE=1; shift ;;
     --skip-code) SKIP_CODE=1; shift ;;
     --include-unfixed) UNFIXED=""; shift ;;
+    --plan) PLAN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage >&2; exit 64 ;;
   esac
@@ -39,8 +41,6 @@ if [ -n "$URL" ] && [ $AUTH = 0 ]; then
 fi
 TARGET=$(cd "$TARGET" && pwd)
 [ -n "$OUT" ] || OUT=$TARGET/.security-scan
-mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd)
-rm -f "$OUT"/*.sarif "$OUT"/*.log "$OUT"/zap.json "$OUT"/versions.txt
 
 # ---- detect what applies -------------------------------------------------
 has() {
@@ -51,27 +51,40 @@ iac_present() {
     grep -rqsE --include='*.y*ml' --exclude-dir={node_modules,.git,vendor,.venv,.security-scan} \
       '^apiVersion:|AWSTemplateFormatVersion' "$TARGET"
 }
-NEED=""
-need() { case " $NEED " in *" $1 "*) ;; *) NEED="$NEED $1" ;; esac; }
-DEPS=0 PY=0 GO=0 IAC=0 GITREPO=0
+NEED="" WHY=""
+# need TOOL REASON — first reason wins, each tool is listed once
+need() { case " $NEED " in *" $1 "*) ;; *) NEED="$NEED $1"; WHY="$WHY$1|$2"$'\n' ;; esac; }
+DEPS=0 PY=0 GO=0 IAC=0 GITREPO=0 DEPFILE=''
+ALL_TOOLS="semgrep gitleaks osv-scanner bandit go gosec govulncheck trivy grype docker"
 if [ $SKIP_CODE = 0 ]; then
-  need semgrep; need gitleaks
+  need semgrep "source code of any language (SAST)"; need gitleaks "secrets in files and git history"
   for f in package-lock.json yarn.lock pnpm-lock.yaml bun.lock requirements.txt poetry.lock Pipfile.lock uv.lock \
            go.mod Cargo.lock Gemfile.lock composer.lock pom.xml gradle.lockfile packages.lock.json pubspec.lock; do
-    has "$f" && DEPS=1
+    [ $DEPS = 0 ] && has "$f" && { DEPS=1; DEPFILE=$f; }
   done
-  [ $DEPS = 1 ] && need osv-scanner
-  has '*.py' && { PY=1; need bandit; }
-  has go.mod && { GO=1; need go; need gosec; need govulncheck; }
-  iac_present && { IAC=1; need trivy; }
+  [ $DEPS = 1 ] && need osv-scanner "dependency manifest found ($DEPFILE)"
+  has '*.py' && { PY=1; need bandit "Python files found"; }
+  has go.mod && { GO=1; need go "go.mod found"; need gosec "go.mod found"; need govulncheck "go.mod found"; }
+  iac_present && { IAC=1; need trivy "IaC, Dockerfile or compose files found"; }
   [ -d "$TARGET/.git" ] && GITREPO=1
 fi
-[ -n "$IMAGE" ] && need trivy
-[ -n "$BINARY" ] && need grype
-[ -n "$URL" ] && need docker
+[ -n "$IMAGE" ] && need trivy "--image given"
+[ -n "$BINARY" ] && need grype "--binary given"
+[ -n "$URL" ] && need docker "--url given (ZAP runs in Docker)"
 
 MISSING=""
 for t in $NEED; do command -v "$t" >/dev/null 2>&1 || MISSING="$MISSING $t"; done
+if [ $PLAN = 1 ]; then
+  echo "project: $TARGET"
+  for t in $NEED; do
+    st=installed; case " $MISSING " in *" $t "*) st=MISSING ;; esac
+    printf '  %-12s %-10s %s\n' "$t" "$st" "$(printf '%s' "$WHY" | awk -F'|' -v t="$t" '$1==t{print $2}')"
+  done
+  skipped=""; for t in $ALL_TOOLS; do case " $NEED " in *" $t "*) ;; *) skipped="$skipped $t" ;; esac; done
+  echo "not needed for this project:${skipped:- none}"
+  [ -n "$MISSING" ] && echo "install only after the user approves: bash $HERE/install-tool.sh$MISSING"
+  exit 0
+fi
 if [ -n "$MISSING" ]; then
   echo "MISSING:$MISSING"
   echo "Ask the user to approve installing them, then run: bash $HERE/install-tool.sh$MISSING"
@@ -81,6 +94,8 @@ tool_version() {
   local v m; v=$("$1" --version 2>&1) || v=$("$1" version 2>&1)
   m=$(printf '%s\n' "$v" | grep -m1 '[0-9]\.[0-9]'); echo "${m:-$(printf '%s\n' "$v" | head -1)}"
 }
+mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd)
+rm -f "$OUT"/*.sarif "$OUT"/*.log "$OUT"/zap.json "$OUT"/versions.txt
 for t in $NEED; do echo "$t: $(tool_version "$t")" >>"$OUT/versions.txt"; done
 
 # ---- run ---------------------------------------------------------------------

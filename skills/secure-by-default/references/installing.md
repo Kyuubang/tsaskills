@@ -1,8 +1,8 @@
 # Installing scanners
 
-When `scan.sh` exits 3 it prints `MISSING: <tools>`. Installing changes the user's machine, so:
+`scan.sh` evaluates the project first (languages, manifests, IaC, artifacts) and needs only the matching tools: a JavaScript repo needs three, a Go repo six, a docs-only repo two. `scan.sh --plan` shows the list with reasons and installs nothing. When a real run exits 3 it prints `MISSING: <tools>`, a subset of that plan. Installing changes the user's machine, so:
 
-1. Tell the user which tools, what each does, and where they install (`~/.local/bin`, or pipx for Python tools).
+1. Tell the user which tools, why the project needs each (from the plan), and where they install (`~/.local/bin`, or pipx for Python tools).
 2. Wait for an explicit yes.
 3. Run `bash <this-skill-dir>/scripts/install-tool.sh <tools>`.
 4. Rescan.

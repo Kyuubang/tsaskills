@@ -110,7 +110,9 @@ bash skills/secure-by-default/scripts/scan.sh --skip-code \
 | `0` | Clean: only info/low remain |
 | `1` | Findings above the gate |
 | `2` | A scanner failed or nothing ran (**not** clean) |
-| `3` | Tools missing: approve, then `install-tool.sh` |
+| `3` | Tools missing: approve, then `install-tool.sh` (only the ones listed) |
+
+Not sure what a project needs? `scan.sh --plan` evaluates it first and lists only the scanners it requires, with the reason for each. A JavaScript repo needs 3 tools, a Go repo 6, and nothing is installed or written. Agents install only that list, and only after you approve.
 
 Reports land in `.security-scan/` as SARIF. Add it to `.gitignore`.
 
