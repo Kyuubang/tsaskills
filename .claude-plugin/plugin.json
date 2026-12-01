@@ -1,0 +1,10 @@
+{
+  "name": "tsaskills",
+  "version": "0.1.0",
+  "description": "Secure-by-default agentic development: agent skills that make AI coding agents verify their work with open-source SAST, dependency, secret, container, IaC, binary and DAST scanners.",
+  "author": { "name": "Ahmad Bayhaqi", "url": "https://github.com/Kyuubang" },
+  "homepage": "https://github.com/Kyuubang/tsaskills",
+  "repository": "https://github.com/Kyuubang/tsaskills",
+  "license": "MIT",
+  "keywords": ["security", "sast", "dast", "sca", "appsec", "devsecops", "agent-skills", "semgrep", "trivy"]
+}

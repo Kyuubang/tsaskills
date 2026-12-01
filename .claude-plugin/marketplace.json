@@ -1,0 +1,23 @@
+{
+  "name": "tsaskills",
+  "description": "Agent skills that make AI coding agents ship secure code and prove it with open-source scanners.",
+  "owner": {
+    "name": "Ahmad Bayhaqi",
+    "url": "https://github.com/Kyuubang"
+  },
+  "plugins": [
+    {
+      "name": "tsaskills",
+      "source": "./",
+      "description": "Secure-by-default agentic development, verified by open-source security scanners.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "keywords": [
+        "security",
+        "sast",
+        "devsecops",
+        "agent-skills"
+      ]
+    }
+  ]
+}

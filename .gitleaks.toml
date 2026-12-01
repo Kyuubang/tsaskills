@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "tests/e2e.sh holds an intentionally fake key inside its vulnerable fixture"
+paths = ['''tests/e2e\.sh''']
